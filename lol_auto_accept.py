@@ -57,7 +57,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 __version__ = "1.1.0"
 
 # 자동 업데이트용 GitHub 저장소. "내아이디/저장소이름" 형태로 채우세요. 비우면 업데이트 기능이 꺼집니다.
-GITHUB_REPO = ""
+GITHUB_REPO = "ja1345185-cmyk/-"
 
 APP_NAME = "Queue Accepter"
 RUN_KEY_NAME = "QueueAccepter"
@@ -241,6 +241,67 @@ def open_folder(path):
             webbrowser.open("file://" + path)
     except Exception:
         log.exception("폴더 열기 실패")
+
+
+def set_windows_app_id(app_id="QueueAccepter.App"):
+    """Windows 작업 표시줄에서 별도 앱 아이콘으로 인식되도록 AppUserModelID를 지정한다."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+    except Exception:
+        pass
+
+
+def apply_window_icon(window, ico_filename="icon.ico"):
+    """창 제목 표시줄 및 작업 표시줄 아이콘에 .ico 파일을 적용한다."""
+    if sys.platform != "win32":
+        return
+    ico_path = resource_path(ico_filename)
+    if not os.path.exists(ico_path):
+        return
+    try:
+        window.iconbitmap(ico_path)
+    except Exception:
+        pass
+    try:
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        user32.GetAncestor.restype = wintypes.HWND
+        user32.LoadImageW.argtypes = [
+            wintypes.HINSTANCE,
+            wintypes.LPCWSTR,
+            wintypes.UINT,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
+        user32.LoadImageW.restype = wintypes.HANDLE
+        user32.SendMessageW.argtypes = [
+            wintypes.HWND,
+            wintypes.UINT,
+            wintypes.WPARAM,
+            wintypes.LPARAM,
+        ]
+        user32.SendMessageW.restype = ctypes.c_ssize_t
+
+        top_hwnd = user32.GetAncestor(window.winfo_id(), 2) or window.winfo_id()
+        IMAGE_ICON = 1
+        LR_LOADFROMFILE = 0x0010
+        WM_SETICON = 0x0080
+        ICON_SMALL = 0
+        ICON_BIG = 1
+
+        h_small = user32.LoadImageW(None, ico_path, IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
+        h_big = user32.LoadImageW(None, ico_path, IMAGE_ICON, 32, 32, LR_LOADFROMFILE)
+        if h_small:
+            user32.SendMessageW(top_hwnd, WM_SETICON, ICON_SMALL, ctypes.cast(h_small, ctypes.c_void_p).value)
+        if h_big:
+            user32.SendMessageW(top_hwnd, WM_SETICON, ICON_BIG, ctypes.cast(h_big, ctypes.c_void_p).value)
+    except Exception:
+        pass
 
 
 SINGLE_PORT = 49731
@@ -906,8 +967,10 @@ class App:
         self.update_info = None
         self._update_busy = False
 
+        set_windows_app_id()
         ctk.set_appearance_mode("dark")
         self.root = ctk.CTk()
+        apply_window_icon(self.root, "icon.ico")
         self.root.report_callback_exception = (
             lambda t, v, tb: log.error("UI 콜백 예외", exc_info=(t, v, tb))
         )
@@ -990,13 +1053,7 @@ class App:
         r.configure(fg_color=BG)
         r.attributes("-topmost", bool(self.cfg["topmost"]))
 
-        def _set_icon():
-            try:
-                r.iconbitmap(resource_path("icon.ico"))
-            except Exception:
-                pass
-
-        r.after(250, _set_icon)  # customtkinter가 기본 아이콘을 덮어쓰는 것을 방지
+        r.after(250, lambda: apply_window_icon(r, "icon.ico"))  # customtkinter가 기본 아이콘을 덮어쓰는 것을 방지
 
         # 헤더
         self.head = ctk.CTkFrame(r, fg_color="transparent")

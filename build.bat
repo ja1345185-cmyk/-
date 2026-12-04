@@ -1,21 +1,26 @@
 @echo off
+chcp 65001 >nul
 setlocal
+
 cd /d "%~dp0"
 
-echo [1/3] Installing packages...
-python -m pip install --upgrade customtkinter pystray pillow keyboard requests psutil pyinstaller
-if errorlevel 1 goto :fail
+echo [1/3] Stopping running QueueAccepter.exe if active...
+taskkill /F /IM QueueAccepter.exe /T >nul 2>&1
 
-echo [2/3] Building exe...
-python -m PyInstaller --noconfirm --onefile --noconsole --name LoLAutoAccept --icon icon.ico --add-data "icon.ico;." --collect-all customtkinter lol_auto_accept.py
-if errorlevel 1 goto :fail
+echo [2/3] Cleaning old build artifacts...
+if exist "build" rmdir /s /q "build"
+if exist "dist" rmdir /s /q "dist"
+if exist "QueueAccepter.spec" del /f /q "QueueAccepter.spec"
 
-echo [3/3] Done!  ->  dist\LoLAutoAccept.exe
-echo Run it once. It will register itself to start with Windows and wait in the tray.
+echo [3/3] Building QueueAccepter.exe...
+pyinstaller --noconsole --onefile --clean --name "QueueAccepter" --icon "icon.ico" --add-data "icon.ico;." lol_auto_accept.py
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Build failed! Check the log above.
+    pause
+    exit /b 1
+)
+
+echo.
+echo [DONE] Built successfully: "%~dp0dist\QueueAccepter.exe"
 pause
-exit /b 0
-
-:fail
-echo Build failed. Check the messages above.
-pause
-exit /b 1
